@@ -407,6 +407,20 @@ for a callsign and can then issue cluster commands (`sh/dx`, `sh/wwv`,
 classic command set and `help` or `apropos <keyword>` at the prompt for the
 full list.
 
+### Upgrading an existing node
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/9M2PJU/9M2PJU-dxspider/mojo/upgrade.sh \
+  -o /tmp/dxspider-upgrade.sh
+sudo bash /tmp/dxspider-upgrade.sh
+```
+
+The upgrade helper checks the tree, refuses local changes, shows the target
+versions, stops the services, takes a code and data snapshot, fast-forwards
+the branch, checks syntax, restarts and verifies the node. Each run prints a
+rollback command. See [`docs/UPGRADE.md`](docs/UPGRADE.md) for the options
+and the recovery procedure.
+
 ---
 
 ## Running as a systemd service
@@ -578,6 +592,7 @@ etc.) are provided in [`mrtg/`](mrtg).
 | [`UPGRADE.mojo`](UPGRADE.mojo) | mojo branch upgrade notes |
 | [`RBN.mojo`](RBN.mojo) | RBN client behaviour |
 | [`docs/INSTALL.md`](docs/INSTALL.md) | Installer reference, options and removal |
+| [`docs/UPGRADE.md`](docs/UPGRADE.md) | Guided upgrade, snapshots and rollback |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Internals: process model, protocols, data flow |
 | [`docs/DXWEB-IMPROVEMENTS.md`](docs/DXWEB-IMPROVEMENTS.md) | Web modernisation plan and status |
 | [`docs/dxweb/QUICKSTART.md`](docs/dxweb/QUICKSTART.md) | Ten-minute web installation and first login |

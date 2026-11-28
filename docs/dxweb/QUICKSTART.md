@@ -164,6 +164,20 @@ DXSpider link is ready, and `/version.json` returns the running release.
 
 ## Updating
 
+The recommended path is the guided upgrade helper:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/9M2PJU/9M2PJU-dxspider/mojo/upgrade.sh \
+  -o /tmp/dxspider-upgrade.sh
+sudo bash /tmp/dxspider-upgrade.sh
+```
+
+It snapshots the code and data, fast-forwards the branch, restarts dxspider,
+DXWeb and DXWeb Admin, and verifies the endpoints. Rollback instructions are
+printed after every run. See `docs/UPGRADE.md`.
+
+Manual web update:
+
 ```bash
 cd /spider
 sudo systemctl stop dxweb.service dxweb-admin.service

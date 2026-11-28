@@ -189,6 +189,10 @@ internet.
 
 ## Upgrades
 
+For a guided upgrade with a snapshot and rollback, use `upgrade.sh` and
+read [`UPGRADE.md`](UPGRADE.md). The notes below describe the
+`install.sh --upgrade` mode, which only updates the code.
+
 `--upgrade` performs a code update only:
 
 1. Stops `dxspider.service`.
