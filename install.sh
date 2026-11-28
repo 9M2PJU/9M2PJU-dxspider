@@ -436,7 +436,9 @@ if [ "$NON_INTERACTIVE" = 0 ] && [ "$COMPONENTS_SET" = 0 ] && [ "$UPGRADE" = 0 ]
     say "  2) DXSpider + DXWeb"
     say "  3) DXSpider + DXWeb Admin"
     say "  4) DXSpider + DXWeb + DXWeb Admin"
-    choice=$(ask "Choose 1-4" "4")
+    say ""
+    say "  Default is 2. Choose 4 only when you need the admin interface."
+    choice=$(ask "Choose 1-4" "2")
     case "$choice" in
         1) COMPONENTS="none" ;;
         2) COMPONENTS="dxweb" ;;

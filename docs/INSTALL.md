@@ -20,9 +20,12 @@ The one-liner exists for convenience, not to hide what happens.
 
 1. **Components**
    - DXSpider only
-   - DXSpider + DXWeb
+   - DXSpider + DXWeb (default)
    - DXSpider + DXWeb Admin
    - DXSpider + DXWeb + DXWeb Admin
+
+   The default is DXSpider + DXWeb. DXWeb Admin is opt-in because it
+   exposes privileged maintenance and a terminal.
 2. **Node identity**: node callsign, SYSOP callsign, name, QTH, Maidenhead
    locator, latitude, longitude, contact email.
 3. **Listener**: address and port, default `0.0.0.0:7300`.
