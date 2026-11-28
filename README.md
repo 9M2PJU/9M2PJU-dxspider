@@ -49,8 +49,11 @@ systems.
 | **Website** | https://www.dxcluster.org/ |
 | **Wiki** | http://wiki.dxcluster.org |
 
-This repository is a fork/mirror maintained by **9M2PJU**. The upstream
-project lives at <https://www.dxcluster.org/download/>.
+This repository is a fork of the `mojo` development branch, maintained by
+**9M2PJU**. Development is led by **EA3CV**; the HTTPS mirror is
+<https://github.com/EA3CV/dxspider>. The canonical upstream source is
+`git://scm.dxcluster.org/spider` (git protocol) and downloads are at
+<https://www.dxcluster.org/download/>.
 
 ---
 
@@ -77,19 +80,44 @@ mindmap
       AX.25 / AGW / BPQ
       Local console
       GTK console (gtkconsole)
-      Java web client (spider-web)
+      DXWeb browser client
+      DXWeb Admin supervision UI
     Storage
-      DB_File (classic)
-      SQLite (modern)
-      MySQL (experimental)
+      SQLite user database
+      DB_File legacy user file
       JSON user export/import
+      Daily spot logs plus optional SQL
     Operations
       Cron-style scheduling (DXCron)
-      Filtering per user / per node
+      Filtering per user / per node / per link
       Message BBS
       Talk / conference
-      Web front-end via Mojolicious
+      Registration and password management (DXReg)
+      Health and supervision (DXHealth / DXSupervisor)
+      Bad IP and bad VPN lists
 ```
+
+---
+
+## Screenshots
+
+DXWeb, the browser client. Spots, RBN, announcements, propagation data,
+filters and a full command console.
+
+![DXWeb spots](docs/images/dxweb-spots.png)
+
+The visual filter builder, with a live preview of the native DXSpider
+expression that will be saved.
+
+![DXWeb filter builder](docs/images/dxweb-filters.png)
+
+DXWeb Admin, the supervision interface. Node health, traffic, peers,
+protocol counters, history, registration and maintenance in one place.
+
+![DXWeb Admin overview](docs/images/dxweb-admin-overview.png)
+
+These screenshots are generated from the real applications by
+`node tests/web/screenshots.mjs`.
 
 ---
 
@@ -105,17 +133,23 @@ flowchart LR
         TEL[Telnet client]
         AX[AX.25 / AGW / BPQ]
         GTK[GTK console]
-        WEB[Web / Java client]
+        BROWSER[Browser]
+        CON[console.pl]
     end
 
+    APP[DXWeb / DXWeb Admin]
+
     subgraph Node["DXSpider node (cluster.pl)"]
-        LIST[Listeners]
+        LIST[Listeners<br/>ExtMsg / IntMsg / AGW / BPQ]
         CMD[DXCommandmode<br/>user commands]
         PROT[DXProt<br/>PC protocol]
-        ROUTE[Route / Route::Node<br/>routing & filtering]
+        ROUTE[Route / Route::Node<br/>routing & filters]
         CRON[DXCron<br/>scheduled jobs]
         RBN[RBN client<br/>skimmer feed]
-        DB[(User DB<br/>DB_File / SQLite / MySQL)]
+        WEBH[Web.pm<br/>WEB-n multiplexing]
+        REG[DXReg<br/>registration]
+        SUP[DXSupervisor<br/>read-only telemetry]
+        DB[(User DB<br/>SQLite / DB_File)]
         MSG[DXMsg<br/>BBS messages]
         ANN[AnnTalk<br/>announcements]
     end
@@ -128,12 +162,16 @@ flowchart LR
     TEL --> LIST
     AX --> LIST
     GTK --> LIST
-    WEB --> LIST
+    CON --> LIST
+    BROWSER --> APP
+    APP --> WEBH
+    WEBH --> LIST
 
     LIST --> CMD
     LIST --> PROT
     PROT --> ROUTE
     CMD --> DB
+    CMD --> REG
     PROT --> DB
     CMD --> MSG
     CMD --> ANN
@@ -143,26 +181,34 @@ flowchart LR
     ROUTE <--> N2
     RBN --> PROT
     CRON --> PROT
+    SUP --> WEBH
 ```
 
 ### Core Perl modules
 
 | Module | Responsibility |
 |---|---|
-| `cluster.pl` | The daemon; main event loop |
-| `DXChannel` | Base class for any connected channel (user or node) |
+| `cluster.pl` | The daemon; boot sequence and event loop |
+| `DXChannel` | Base class for any connected channel (user, node, RBN, web) |
 | `DXCommandmode` | User-facing command interpreter |
 | `DXProt` / `DXProtHandle` / `DXProtout` | PC protocol handling and output |
-| `Route` / `Route::Node` | Loop-safe routing across the cluster network |
-| `DXUser` | User records (DB_File, SQLite or MySQL backends) |
-| `DXMsg` | Personal & broadcast message (BBS) handling |
-| `AnnTalk` | Announcement / talk storage and propagation |
+| `Route` / `Route::Node` / `Route::User` | Loop-safe routing across the cluster network |
+| `DXUser` | User records (SQLite, DB_File or MySQL backends) |
+| `DXMsg` | Personal and broadcast message (BBS) handling |
+| `AnnTalk` | Announcement and talk storage and propagation |
 | `DXCron` | Cron-style scheduled tasks |
-| `DXDb` | Local DXCC / prefix database |
-| `Filter` | Per-user / per-node input and output filters |
-| `WCY` / `Geomag` | WWV / WCY propagation data handling |
-| `DXSubprocess` | Long-running commands (e.g. `sh/dx`, web requests) |
-| `Spot` | DX spot storage and retrieval |
+| `DXDb` | Generic key-value database engine used by `db*` commands |
+| `DXSql` | Optional SQL spot store |
+| `Prefix` / `USDB` | DXCC and prefix lookup, US state data |
+| `Filter` | Per-user, per-node and per-link input and output filters |
+| `Spot` | DX spot storage, dedupe and retrieval |
+| `RBN` | Reverse Beacon Network client |
+| `WCY` / `Geomag` | WWV and WCY propagation data handling |
+| `Web` | WebCluster protocol, `#WEB-n` multiplexing, web actor model |
+| `DXReg` | User registration, passwords and notification templates |
+| `DXSupervisor` / `DXHealth` | Read-only telemetry and health snapshots |
+| `DXCIDR` / `DXPublicIP` | Bad IP and VPN lists, public address normalisation |
+| `DXSubprocess` | Forked execution for long-running commands |
 
 The full set of modules lives in [`perl/`](perl/); user-facing commands live
 in [`cmd/`](cmd/); connection definitions in [`connect/`](connect/).
@@ -177,7 +223,8 @@ flowchart TD
 
     ROOT --> perl["perl/<br/>core modules & scripts"]
     ROOT --> cmd["cmd/<br/>user commands"]
-    ROOT --> data["data/<br/>prefixes, bands, badwords, etc."]
+    ROOT --> data["data/<br/>prefixes, bands, badwords, templates"]
+    ROOT --> initial_data["initial_data/<br/>defaults copied to data/ at startup"]
     ROOT --> connect["connect/<br/>node connection scripts"]
     ROOT --> filter["filter/<br/>filter definitions"]
     ROOT --> msg["msg/<br/>BBS message spool"]
@@ -185,8 +232,10 @@ flowchart TD
     ROOT --> examples["examples/<br/>sample configs & hop tables"]
     ROOT --> src["src/<br/>optional C client"]
     ROOT --> gtkconsole["gtkconsole/<br/>GTK2 GUI client"]
-    ROOT --> spider-web["spider-web/<br/>Java web client"]
-    ROOT --> dxweb["dxweb/<br/>web assets"]
+    ROOT --> spider-web["spider-web/<br/>legacy Java web client"]
+    ROOT --> dxweb["dxweb/<br/>DXWeb browser app & manager"]
+    ROOT --> dxwebadmin["dxweb-admin/<br/>supervision and admin app"]
+    ROOT --> docs["docs/<br/>internals notes"]
     ROOT --> html["html/<br/>admin/user/filter manuals"]
     ROOT --> sgml["sgml/<br/>SGML source of the manuals"]
     ROOT --> techdoc["techdoc/<br/>technical docs"]
@@ -243,89 +292,153 @@ PC16^<callsign>^<node>^<time>^<flags>
 ```
 
 `DXProtHandle.pm` and `DXProtout.pm` implement the inbound and outbound
-sides of this protocol.
+sides of this protocol. The mojo branch also relies heavily on newer frames:
+
+- **PC92** (`A`, `C`, `D`, `K` records) keeps the routing tables converged.
+  Every node advertises its users and neighbours, deletions are explicit,
+  and keepalives refresh state. Records are journalled so a bad packet can
+  be rolled back instead of corrupting the route tree.
+- **PC93** carries talk and chat with an origin and hop count, which makes
+  delivery loop-safe and lets duplicates be suppressed.
+- **PC61** carries extended spots used by the RBN feed (IP, strength,
+  quality).
+
+Each link loads its own `spots`, `ann`, `wwv`, `wcy`, `route` and `pc92`
+filters, so a node can forward a full national feed to one peer and a
+restricted stream to another.
 
 ---
 
 ## Installation
 
-> Full instructions are in `INSTALL` and the `html/installation_en.html`
-> manual. The summary below is for a typical Linux install.
+> The current, authoritative procedure is [`Guide_DXS_EN`](Guide_DXS_EN)
+> (Spanish: [`Guia_DXS_ES`](Guia_DXS_ES)). The installer below follows that
+> guide and is the fastest path for a new node.
 
-### Prerequisites
-
-- Perl **5.16.1** or newer (5.32+ recommended)
-- A system user `sysop` with a home directory (conventionally `/spider`)
-- The CPAN modules listed in `html/cpan.html` (notably `IO::Socket`,
-  `Time::HiRes`, `DB_File`, and on the mojo branch `Mojolicious`,
-  `DBI`/`DBD::SQLite` or `DBD::mysql`)
-- Optional: `libgtk2-perl` for the GTK console, a JDK for the Java web
-  client, an AX.25 stack (`ax25-tools`/`ax25-apps`) for RF links
-
-### Quick start
+### One-line install (recommended)
 
 ```bash
-# 1. Create the spider user and directory
-sudo useradd -m -d /spider -s /bin/bash sysop
-sudo chown sysop:sysop /spider
-
-# 2. As sysop, clone the repo into /spider
-sudo -u sysop git clone https://github.com/9M2PJU/9M2PJU-dxspider.git /spider
-
-# 3. Create the sysop user record and local config
-sudo -u sysop /spider/perl/create_sysop.pl
-sudo -u sysop cp /spider/perl/DXVars.pm.issue /spider/local/DXVars.pm
-#   edit /spider/local/DXVars.pm: set $mycall, $myalias, etc.
-
-# 4. (Optional) enable SQLite user backend
-#   add to /spider/local/DXVars.pm:
-#   our $userdsn = "dbi:SQLite:dbname=\$root/local_data/dxusers.db";
-sudo apt install libdbd-sqlite3-perl   # or your distro's equivalent
-
-# 5. Start the node
-sudo -u sysop /spider/perl/cluster.pl
-
-# 6. Or, install the systemd unit
-sudo cp /spider/dxspider.service /etc/systemd/system/
-sudo systemctl enable --now dxspider
+curl -fsSL https://raw.githubusercontent.com/9M2PJU/9M2PJU-dxspider/mojo/install.sh \
+  -o /tmp/dxspider-install.sh
+sudo bash /tmp/dxspider-install.sh
 ```
+
+The script asks what to install (DXSpider only, with DXWeb, with DXWeb
+Admin, or both), collects the callsign and station details, shows a plan and
+then installs. It is interactive by default and safe to inspect first.
+
+```bash
+# DXSpider plus both web applications, no prompts
+sudo bash /tmp/dxspider-install.sh --all \
+  --call GB7ABC-2 --email sysop@example.org
+
+# DXSpider only
+sudo bash /tmp/dxspider-install.sh --dxspider-only --call GB7ABC-2
+
+# Upgrade an existing node
+sudo bash /tmp/dxspider-install.sh --upgrade
+
+# Show what would happen, change nothing
+bash /tmp/dxspider-install.sh --dry-run --call GB7ABC-2
+```
+
+Requirements: Debian, Ubuntu or Raspberry Pi OS, a sudo-capable account,
+outbound HTTPS and about 1 GiB of RAM. The installer refuses to overwrite an
+existing node. See [`docs/INSTALL.md`](docs/INSTALL.md) for every option,
+what the script does and how to remove an installation.
+
+### Manual install
+
+#### Prerequisites
+
+- Perl **5.16.1** or newer, plus **Mojolicious 7.26** or newer
+- DBI and DBD::SQLite (default user backend), EV, JSON, JSON::XS,
+  Data::Structure::Util, Math::Round, Net::CIDR::Lite
+- Date::Parse, HTML::Parser, IO::Socket::INET6, Archive::Zip, Curses,
+  Mail::Internet, Digest::SHA, LWP::UserAgent, DB_File
+- Optional: IO::Pty and Turnstile modules for DXWeb Admin, Authen::SASL,
+  Net::SMTP::SSL and Email::Sender for DXReg mail, libgtk2-perl for the GTK
+  console, a JDK for the legacy Java client, an AX.25 stack for RF links
+
+#### Manual quick start
+
+```bash
+# 1. As root: create the sysop account
+sudo useradd -m -s /bin/sh sysop
+
+# 2. As sysop: clone the mojo branch
+sudo -iu sysop
+git clone --branch mojo https://github.com/9M2PJU/9M2PJU-dxspider.git \
+  /home/sysop/spider
+
+# 3. As root: give the node its conventional /spider path
+exit
+sudo ln -s /home/sysop/spider /spider
+
+# 4. As sysop: create runtime directories and local configuration
+sudo -iu sysop
+cd /spider
+mkdir -p local local_cmd local_data
+cp perl/DXVars.pm.issue local/DXVars.pm
+cp perl/Listeners.pm local/Listeners.pm
+
+# 5. Edit local/DXVars.pm ($mycall, $myalias, location, email) and enable
+#    one listener in local/Listeners.pm (7300 is the conventional port)
+
+# 6. Create the node and sysop user records (new installs only)
+perl perl/create_sysop.pl
+
+# 7. Start in the foreground and check the port
+perl perl/cluster.pl
+```
+
+Do not run `create_sysop.pl` on an existing node. It initialises user
+records and can destroy data. See the guide for upgrade rules.
 
 ### Connecting as a user
 
 ```bash
-telnet <your-node-hostname> 8000
+telnet <your-node-hostname> 7300
 ```
 
-You will be prompted for a callsign and can then issue cluster commands
-(`sh/dx`, `sh/wwv`, `announce`, `talk`, `set/band`, etc.). See the
-`html/usermanual_en.html` manual for the full command set.
+Use the port actually enabled in `local/Listeners.pm`. You will be prompted
+for a callsign and can then issue cluster commands (`sh/dx`, `sh/wwv`,
+`announce`, `talk`, `set/...`). See `html/usermanual_en.html` for the
+classic command set and `help` or `apropos <keyword>` at the prompt for the
+full list.
 
 ---
 
 ## Running as a systemd service
 
-The repository ships a systemd unit ([`dxspider.service`](dxspider.service)):
+The repository ships a legacy example unit ([`dxspider.service`](dxspider.service))
+that runs `/spider/perl/cluster.pl` with `Group=sysop`. A typical modern
+unit looks like this:
 
 ```ini
 [Unit]
-Description=DXSpider DX Cluster node
-After=network.target
+Description=DXSpider DX Cluster (mojo)
+Wants=network-online.target
+After=network-online.target
 
 [Service]
-EnvironmentFile=-/etc/default/dxspider
-ExecStart=/spider/perl/cluster.pl > /dev/null
-ExecReload=/bin/kill $MAINPID
-KillMode=process
-Restart=always
+Type=simple
 User=sysop
-Group=sysop
+Group=spider
+WorkingDirectory=/spider
+ExecStart=/usr/bin/perl -w /spider/perl/cluster.pl
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
-Alias=dxspider.service
 ```
 
-Optional environment overrides can be placed in `/etc/default/dxspider`.
+Adjust the Perl path, user and group to the installation. Do not run the
+node as root. See section 9 of [`Guide_DXS_EN`](Guide_DXS_EN) for the full
+checklist.
 
 ---
 
@@ -338,15 +451,15 @@ Optional environment overrides can be placed in `/etc/default/dxspider`.
 | `sh/dx [call] [n]` | Show recent DX spots, optionally filtered by callsign |
 | `sh/wwv` | Show recent WWV propagation data |
 | `sh/wcy` | Show WCY geomagnetic data |
-| `sh/dxcc <prefix>` | Show DXCC / prefix info |
+| `sh/dxcc <prefix>` | Show the DXCC entity for a prefix (alias) |
 | `sh/contest` | Show contest calendar |
 | `announce <text>` | Send an announcement to the network |
 | `talk <call> <text>` | Talk privately to another user |
-| `set/band <band>` | Filter spots by band |
-| `set/here` / `set/not_here` | Mark presence |
-| `set/homenode <call>` | Set your home node |
-| `sp <call> <subject>` | Send a personal message |
-| `sh/u` / `sh/p` | Show users / spots |
+| `accept/spots ...` / `reject/spots ...` | Build a spot filter |
+| `set/here` / `unset/here` | Mark presence |
+| `set/homebbs <node>` | Set your home BBS |
+| `send <call> <subject>` (alias `sp`) | Send a personal message |
+| `sh/u` (alias) / `sh/p` | Show users / messages |
 | `bye` | Disconnect |
 
 Run `help` or `apropos <keyword>` at the cluster prompt for the full list.
@@ -357,11 +470,18 @@ The command implementations live in [`cmd/`](cmd/), one file per command.
 | Command | Description |
 |---|---|
 | `set/isolate <call>` | Isolate a partner node (passive mode) |
-| `set/lookout <call>` | Mark a node as a lookout point |
-| `set/register <call>` | Register a user |
+| `set/lockout <call>` / `unset/lockout <call>` | Block or unblock a callsign |
+| `set/nextlogin <secs> <call>` | Delay the next permitted login |
+| `set/privilege <n> <call>` | Change a user or node privilege level |
+| `set/maxconnect <n>` | Limit concurrent user connections |
+| `accept/route ...` / `reject/route ...` | Per-link route filters |
 | `rcmd <node> <cmd>` | Run a command on a remote node |
+| `load/badip` / `load/badnode` / `load/badspotter` | Reload filter lists |
+| `testbadip [suffix] <ip>` | Test an address against the bad IP lists |
+| `sh/health [topic]` | Health and protocol telemetry |
 | `load/keps` | Load satellite keplerian elements |
-| `export_users` | Export the user database |
+| `export_users` | Export the user database to JSON |
+| `sh/register` / `request/register` | Registration administration |
 | `sh/seeme` | Show recent activity of a callsign |
 | `sh/isolate` / `sh/node` | Show isolation / node routing state |
 
@@ -401,19 +521,44 @@ sequenceDiagram
 
 ## Web front-ends
 
-DXSpider ships two optional web front-ends:
+Two modern web applications are part of the tree, and both talk to the node
+through the native **WebCluster** protocol:
 
-1. **`spider-web/`** - a Java applet + CGI client (`spider.cgi`) that runs
-   alongside your web server and connects back to the cluster over TCP.
-   Based on the CLX Java client by DL6DBH. Requires a JDK 1.3.1+ on the
-   browser side.
-2. **Mojolicious** (mojo branch) - a modern, event-driven web-socket
-   manager that allows grafting a web UI onto the side of a running node.
-   See [`UPGRADE.mojo`](UPGRADE.mojo).
+1. **`dxweb/`** (DXWeb) - the browser spot/command client. Users log in with
+   a callsign and password, and the browser UI is served on port 7380
+   (direct) or proxied through Nginx.
+2. **`dxweb-admin/`** (DXWeb Admin) - supervision and administration:
+   overview, peers, traffic, history, diagnostics and controlled maintenance
+   on port 7381. It is a separate application with a separate service and a
+   separate trust path.
+
+Both open one technical `#WEB-n` connection to the local DXSpider `IntMsg`
+listener (normally `127.0.0.1:27754`) and multiplex all browser users over
+it as JSON requests and feeds. Web users are logical channels, not sockets.
+The technical transport is never treated as a browser identity: a `#WEB-n`
+channel has effective privilege 0 even when the callsign is a SYSOP. Admin
+privileges exist only on the server-authorised admin path.
+
+Installation and operation are covered by [`README_DXWeb`](README_DXWeb),
+[`INSTALL_DXWEB.en`](INSTALL_DXWEB.en) and the interactive menu
+`perl dxweb/dxweb-menu.pl`. The wire protocol is specified in
+[`WebCluster_DXSpider_Protocol`](WebCluster_DXSpider_Protocol).
+
+The older **`spider-web/`** Java applet and CGI client is still in the tree
+for legacy use but is not the supported front-end.
+
+DXWeb and DXWeb Admin are separate services: restart them after updating
+their files, and restart DXSpider after updating Perl modules such as
+`perl/Web.pm`.
 
 ---
 
-## Monitoring with MRTG
+## Monitoring and health
+
+`sh/health` (SYSOP) exposes the in-memory telemetry collected by
+`DXHealth` and `DXSupervisor`: connection counts, protocol rejects, queue
+depths, PC92 state, peer topology, RBN and web activity, and filter
+diagnostics. The same data drives the DXWeb Admin overview.
 
 Sample MRTG configurations for graphing node activity (users, spots/min,
 etc.) are provided in [`mrtg/`](mrtg).
@@ -422,8 +567,25 @@ etc.) are provided in [`mrtg/`](mrtg).
 
 ## Documentation
 
-The authoritative manuals are in [`html/`](html/) and their SGML source in
-[`sgml/`](sgml/):
+| Document | Contents |
+|---|---|
+| [`Guide_DXS_EN`](Guide_DXS_EN) | Current unified install and upgrade guide (English) |
+| [`Guia_DXS_ES`](Guia_DXS_ES) | Current unified install and upgrade guide (Spanish) |
+| [`README_DXWeb`](README_DXWeb) | Web architecture, ports and service lifecycle |
+| [`INSTALL_DXWEB.en`](INSTALL_DXWEB.en) | DXWeb and DXWeb Admin installation manual |
+| [`README_DXReg.en`](README_DXReg.en) | Registration subsystem |
+| [`WebCluster_DXSpider_Protocol`](WebCluster_DXSpider_Protocol) | `#WEB-n` JSON protocol |
+| [`UPGRADE.mojo`](UPGRADE.mojo) | mojo branch upgrade notes |
+| [`RBN.mojo`](RBN.mojo) | RBN client behaviour |
+| [`docs/INSTALL.md`](docs/INSTALL.md) | Installer reference, options and removal |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Internals: process model, protocols, data flow |
+| [`docs/DXWEB-IMPROVEMENTS.md`](docs/DXWEB-IMPROVEMENTS.md) | Web modernisation plan and status |
+| [`docs/dxweb/QUICKSTART.md`](docs/dxweb/QUICKSTART.md) | Ten-minute web installation and first login |
+| [`docs/dxweb/CONFIGURATION.md`](docs/dxweb/CONFIGURATION.md) | Every web setting, default and scope |
+| [`docs/dxweb/TROUBLESHOOTING.md`](docs/dxweb/TROUBLESHOOTING.md) | Symptom-based fixes for the web services |
+
+Classic manuals live in [`html/`](html/) with SGML source in [`sgml/`](sgml/).
+They predate the mojo branch in places:
 
 | Manual | HTML |
 |---|---|

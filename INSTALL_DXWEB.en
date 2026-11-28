@@ -451,3 +451,18 @@ Do not recursively modify ownership or permissions under
 
 Installation does not require stopping or reinstalling DXSpider.
 Do not use this manual to administer other projects on the node.
+
+12. SEE ALSO
+------------
+
+  docs/INSTALL.md                    Installer reference and removal
+  docs/dxweb/QUICKSTART.md           Short installation and first login
+  docs/dxweb/CONFIGURATION.md        Every setting and its default
+  docs/dxweb/TROUBLESHOOTING.md      Symptom-based fixes
+  README_DXWeb                       Architecture and trust boundaries
+  WebCluster_DXSpider_Protocol       #WEB-n JSON protocol
+
+The top-level install.sh can install DXSpider, DXWeb and DXWeb Admin in
+one run:
+
+  sudo bash install.sh --all --call YOUR-CALL
