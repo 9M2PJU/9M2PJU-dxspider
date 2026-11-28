@@ -7,6 +7,24 @@ and supervision). DXSpider remains authoritative for command validation,
 protocol processing and user management. Browser sessions do not require
 individual traditional DXSpider network connections.
 
+QUICK START
+-----------
+Install everything with the main installer:
+
+  curl -fsSL https://raw.githubusercontent.com/EA3CV/dxspider/mojo/install.sh \
+    -o /tmp/dxspider-install.sh
+  sudo bash /tmp/dxspider-install.sh --with-web --call YOUR-CALL
+
+Or add the web applications to an existing node:
+
+  cd /spider
+  sudo perl dxweb/dxweb-menu.pl
+
+Short guide: docs/dxweb/QUICKSTART.md
+Configuration: docs/dxweb/CONFIGURATION.md
+Troubleshooting: docs/dxweb/TROUBLESHOOTING.md
+Configuration check: perl dxweb/dxwebctl config check
+
 APPLICATIONS
 ------------
 DXWeb: dxweb/app.pl; direct HTTP port 7380.
