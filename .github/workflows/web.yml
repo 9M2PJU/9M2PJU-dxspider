@@ -21,7 +21,7 @@ jobs:
           apt-get install -y --no-install-recommends             ca-certificates curl git gzip hostname iproute2 passwd procps tar             util-linux perl libmojolicious-perl libjson-perl libjson-xs-perl             libdbi-perl libdbd-sqlite3-perl libnet-cidr-lite-perl             libmath-round-perl libdata-structure-util-perl             libtimedate-perl libhtml-parser-perl libio-socket-inet6-perl             libarchive-zip-perl libcurses-perl libmailtools-perl libwww-perl             libio-pty-perl
       - name: Check Perl modules
         run: |
-          perl -MMojolicious=7.26 -e 'print "Mojolicious $Mojolicious::VERSION\n"'
+          perl -MMojolicious -e 'die "Mojolicious too old\n" if $Mojolicious::VERSION < 7.26; print "Mojolicious $Mojolicious::VERSION\n"'
           perl -MDBI -MDBD::SQLite -e 'print "DBI $DBI::VERSION, DBD::SQLite $DBD::SQLite::VERSION\n"'
       - name: Run the installer from the working tree
         run: |

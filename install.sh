@@ -596,12 +596,12 @@ if [ "$DO_DEPS" = 1 ]; then
 fi
 
 if [ "$DRY_RUN" = 1 ]; then
-    $PERL_BIN -MMojolicious=7.26 -e 1 2>/dev/null ||
+    $PERL_BIN -MMojolicious -e 'exit($Mojolicious::VERSION >= 7.26 ? 0 : 1)' 2>/dev/null ||
         warn "Mojolicious >= 7.26 is missing (dry run continues)"
     $PERL_BIN -MDBI -MDBD::SQLite -e 1 2>/dev/null ||
         warn "DBI and DBD::SQLite are missing (dry run continues)"
 else
-    if ! $PERL_BIN -MMojolicious=7.26 -e 1; then
+    if ! $PERL_BIN -MMojolicious -e 'exit($Mojolicious::VERSION >= 7.26 ? 0 : 1)'; then
         die "Mojolicious >= 7.26 is missing or broken. Install it and re-run with --no-deps."
     fi
     if ! $PERL_BIN -MDBI -MDBD::SQLite -e 1; then
