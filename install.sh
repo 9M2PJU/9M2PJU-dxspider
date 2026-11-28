@@ -601,10 +601,12 @@ if [ "$DRY_RUN" = 1 ]; then
     $PERL_BIN -MDBI -MDBD::SQLite -e 1 2>/dev/null ||
         warn "DBI and DBD::SQLite are missing (dry run continues)"
 else
-    $PERL_BIN -MMojolicious=7.26 -e 1 2>/dev/null ||
-        die "Mojolicious >= 7.26 is missing. Install it and re-run with --no-deps."
-    $PERL_BIN -MDBI -MDBD::SQLite -e 1 2>/dev/null ||
-        die "DBI and DBD::SQLite are missing. Install them and re-run with --no-deps."
+    if ! $PERL_BIN -MMojolicious=7.26 -e 1; then
+        die "Mojolicious >= 7.26 is missing or broken. Install it and re-run with --no-deps."
+    fi
+    if ! $PERL_BIN -MDBI -MDBD::SQLite -e 1; then
+        die "DBI and DBD::SQLite are missing or broken. Install them and re-run with --no-deps."
+    fi
 fi
 
 # ---------------------------------------------------------------------------
